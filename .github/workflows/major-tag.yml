@@ -1,0 +1,23 @@
+name: Move the major version tag
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  move:
+    # Workflows use v1. Releasing v1.2.0 points it at that release. Pre-releases do not.
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point the major version at this release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          git tag --force "${TAG%%.*}"
+          git push --force origin "refs/tags/${TAG%%.*}"
