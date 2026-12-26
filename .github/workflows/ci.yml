@@ -19,7 +19,7 @@ jobs:
       - run: pip install ruff
 
       - name: Lint Python scripts
-        run: ruff check translate_json.py translate_yaml.py translate_po.py translate_lines.py
+        run: ruff check localize.py tests
 
   test:
     runs-on: ubuntu-latest
@@ -28,8 +28,39 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest PyYAML "nativ>=0.4.0"
+      - run: pip install pytest PyYAML polib "nativ>=0.4.0,<0.5"
       - run: pytest -q
+
+  two-pushes:
+    name: Run the action twice on a Rails project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: action
+      - name: Set up the project and a stand-in for the Nativ API
+        run: |
+          pip install PyYAML
+          mv action ../action && mkdir action && cp ../action/{action.yml,Dockerfile,entrypoint.sh,localize.py} action/ && echo action > .gitignore
+          python3 ../action/tests/two_pushes.py first
+          nohup python3 ../action/tests/stand_in_api.py 8155 "$RUNNER_TEMP/api.log" > /dev/null 2>&1 &
+          echo "NATIV_API_URL=http://$(hostname -I | cut -d' ' -f1):8155" >> "$GITHUB_ENV"
+      - uses: ./action
+        with:
+          api_key: nativ_test
+          source_path: config/locales/en.yml
+          target_languages: "French,German"
+          output_path: "config/locales/{lang}.yml"
+          commit: true
+      - run: python3 ../action/tests/two_pushes.py second
+      - uses: ./action
+        with:
+          api_key: nativ_test
+          source_path: config/locales/en.yml
+          target_languages: "French,German"
+          output_path: "config/locales/{lang}.yml"
+          commit: true
+      - run: python3 ../action/tests/two_pushes.py check "$RUNNER_TEMP/api.log"
 
   build:
     runs-on: ubuntu-latest
@@ -40,5 +71,4 @@ jobs:
         run: docker build -t nativ-github-action .
 
       - name: Verify nativ CLI in container
-        run: docker run --rm nativ-github-action nativ --version
-        continue-on-error: true
+        run: docker run --rm --entrypoint nativ nativ-github-action --version

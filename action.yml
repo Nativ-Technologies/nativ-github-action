@@ -17,7 +17,7 @@ inputs:
     default: "locales/en"
 
   target_languages:
-    description: "Comma-separated target languages (e.g. 'French,German,Japanese')"
+    description: "Comma-separated target languages, as names or codes (e.g. 'French,German,pt-BR')"
     required: true
 
   source_language:
@@ -34,6 +34,16 @@ inputs:
     description: "Base directory for translated output files. Language subdirs are created here."
     required: false
     default: "locales"
+
+  output_path:
+    description: "Where to save each file, instead of output_dir: 'config/locales/{lang}.yml' or 'locale/{locale}/LC_MESSAGES/{name}'. {lang} is pt-BR, {locale} is pt_BR, {name} is the source file's name."
+    required: false
+    default: ""
+
+  force:
+    description: "Translate every string again and replace the translations that are already there (true/false)"
+    required: false
+    default: "false"
 
   formality:
     description: "Formality level (very_informal, informal, neutral, formal, very_formal)"
@@ -67,7 +77,9 @@ inputs:
 
 outputs:
   files_translated:
-    description: "Number of files translated"
+    description: "Number of translated files that changed"
+  strings_translated:
+    description: "Number of strings translated"
   languages:
     description: "Comma-separated list of languages that were translated"
 
