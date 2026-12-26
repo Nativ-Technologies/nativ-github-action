@@ -1,11 +1,10 @@
 FROM python:3.12-slim
 
-RUN pip install --no-cache-dir "nativ>=0.4.0" PyYAML && \
+RUN pip install --no-cache-dir "nativ>=0.4.0,<0.5" PyYAML polib && \
     apt-get update && apt-get install -y --no-install-recommends git && \
     rm -rf /var/lib/apt/lists/*
 
-COPY translate_json.py translate_yaml.py translate_po.py translate_lines.py /
-COPY entrypoint.sh /entrypoint.sh
+COPY localize.py entrypoint.sh /
 RUN chmod +x /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]
