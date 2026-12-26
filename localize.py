@@ -92,7 +92,7 @@ class Language:
 
 # --- Strings ------------------------------------------------------------------
 
-RUBY = re.compile(r"%\{[^{}]*\}|%<\w+>[-+ 0#]*\d*(?:\.\d+)?[A-Za-z]")
+RUBY = re.compile(r"%\{[^{}]*\}|%<(\w+)>[-+ 0#]*\d*(?:\.\d+)?[A-Za-z]")
 DATE_PART = re.compile(r"%[-_0^#]?[A-Za-z]")
 
 
@@ -100,10 +100,28 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
+def take_ruby(text: str) -> tuple[str, set[str]]:
+    """The text without Ruby's ``%{name}`` and ``%<price>.2f``, and those it had.
+
+    ``20%<br>off`` and ``20%<b>off</b>`` hold tags, not placeholders.
+    """
+    found: set[str] = set()
+
+    def take(match: re.Match[str]) -> str:
+        name = (match[1] or "").lower()
+        if name in ("br", "hr", "img", "wbr") or (name and f"</{name}" in text.lower()):
+            return match[0]
+        found.add(match[0])
+        return " "
+
+    return RUBY.sub(take, text), found
+
+
 def placeholders(text: str) -> Counter[str]:
-    """``%{name}`` and ``%<price>.2f`` are Ruby's. The SDK knows all the others."""
-    found = sdk.placeholders(RUBY.sub(" ", text))
-    found.update(set(RUBY.findall(text)))
+    """What the app fills in. The SDK knows every kind except Ruby's."""
+    rest, ruby = take_ruby(text)
+    found = sdk.placeholders(rest)
+    found.update(ruby)
     return found
 
 
@@ -121,7 +139,7 @@ def has_words(text: str) -> bool:
     """False for ``%{count}``, ``%d/%m/%Y`` and Ruby symbols such as ``:year``."""
     if re.fullmatch(r":\w+", text):
         return False
-    return sdk._has_words(DATE_PART.sub("", RUBY.sub("", text)))
+    return sdk._has_words(DATE_PART.sub("", take_ruby(text)[0]))
 
 
 @dataclass
@@ -388,7 +406,7 @@ def localize(client: Any, job: Job, *, formality: str | None = None, force: bool
         waiting = iter(todo)
         for group in _shared_requests([item.text for item in todo]):
             items = [next(waiting) for _ in group]
-            ruby = any(RUBY.search(text) for text in group)
+            ruby = any(take_ruby(text)[1] for text in group)
             translations = client.translate_batch(
                 group, job.language.name,
                 target_language_code=job.language.code,

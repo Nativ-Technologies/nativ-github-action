@@ -115,6 +115,16 @@ def test_percent_sign_of_a_ruby_placeholder_counts():
     assert localize.problem("Hello %{name}", "Bonjour {name}") and not localize.problem("Hello %{name}", "Bonjour %{name}")
 
 
+@pytest.mark.parametrize("text, translation", [
+    ("Get 20%<br>off", "Obtenez 20 %<br>de réduction"),
+    ("Save 50%<strong>today</strong>", "50 %<strong>aujourd'hui</strong>"),
+    ("%<b>big</b> sale", "%<b>grandes</b> soldes"),
+])
+def test_a_tag_after_a_percent_sign_is_not_a_ruby_placeholder(text, translation):
+    assert localize.problem(text, translation) is None
+    assert localize.problem("Pay %<b>s", "Payez") == "it lost %<b>s"
+
+
 def test_old_translation_stays_until_a_good_one_replaces_it(project):
     french = {**RAILS, "target_languages": "French"}
     project(french, {"config/locales/en.yml": rails(hello="Hello %{name}")})
