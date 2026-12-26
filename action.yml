@@ -1,5 +1,5 @@
 name: "Nativ Localize"
-description: "Translate i18n files in CI using the Nativ AI localization platform"
+description: "Localize i18n files in your brand voice on every push: JSON, YAML, PO and text files, translated by Nativ"
 author: "Nativ Technologies"
 
 branding:

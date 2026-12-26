@@ -1,54 +1,27 @@
 """Translate a JSON i18n file (flat or nested) using the Nativ SDK."""
 import argparse
 import json
+
 from nativ import Nativ
 
 
-def collect_strings(obj, prefix=""):
-    """Flatten nested dict into (key_path, value) pairs."""
-    pairs = []
+def collect_strings(obj, path=()):
+    """Every string with its path. A path is a tuple, so keys can contain dots."""
+    if isinstance(obj, str):
+        return [(path, obj)] if path and obj.strip() else []
     if isinstance(obj, dict):
-        for k, v in obj.items():
-            path = f"{prefix}.{k}" if prefix else k
-            if isinstance(v, str):
-                pairs.append((path, v))
-            elif isinstance(v, dict):
-                pairs.extend(collect_strings(v, path))
-            elif isinstance(v, list):
-                for i, item in enumerate(v):
-                    if isinstance(item, str):
-                        pairs.append((f"{path}[{i}]", item))
-                    elif isinstance(item, dict):
-                        pairs.extend(collect_strings(item, f"{path}[{i}]"))
-    return pairs
+        items = obj.items()
+    elif isinstance(obj, list):
+        items = enumerate(obj)
+    else:
+        return []
+    return [pair for key, value in items for pair in collect_strings(value, (*path, key))]
 
 
 def set_nested(obj, path, value):
-    """Set a value at a dotted path (supporting [n] array indices)."""
-    import re
-    parts = re.split(r'\.', path)
-    cur = obj
-    for i, part in enumerate(parts[:-1]):
-        m = re.match(r'(.+)\[(\d+)\]$', part)
-        if m:
-            key, idx = m.group(1), int(m.group(2))
-            cur = cur.setdefault(key, [])[idx] if isinstance(cur.get(key), list) else cur.setdefault(key, {})[idx]
-        else:
-            if part not in cur:
-                next_part = parts[i + 1]
-                cur[part] = [] if re.match(r'.*\[\d+\]$', next_part) else {}
-            cur = cur[part]
-    last = parts[-1]
-    m = re.match(r'(.+)\[(\d+)\]$', last)
-    if m:
-        key, idx = m.group(1), int(m.group(2))
-        if key not in cur:
-            cur[key] = []
-        while len(cur[key]) <= idx:
-            cur[key].append(None)
-        cur[key][idx] = value
-    else:
-        cur[last] = value
+    for key in path[:-1]:
+        obj = obj[key]
+    obj[path[-1]] = value
 
 
 def main():
@@ -60,7 +33,7 @@ def main():
     parser.add_argument("--formality", default=None)
     args = parser.parse_args()
 
-    with open(args.source_file, "r", encoding="utf-8") as f:
+    with open(args.source_file, encoding="utf-8") as f:
         data = json.load(f)
 
     pairs = collect_strings(data)
@@ -74,19 +47,16 @@ def main():
 
     client = Nativ()
     try:
-        kwargs = dict(
-            target_language=args.target_language,
-            source_language=args.source_language,
-        )
+        kwargs = {
+            "target_language": args.target_language,
+            "source_language": args.source_language,
+        }
         if args.formality:
             kwargs["formality"] = args.formality
 
-        BATCH_SIZE = 50
-        translated = []
-        for i in range(0, len(texts), BATCH_SIZE):
-            batch = texts[i:i + BATCH_SIZE]
-            results = client.translate_batch(batch, **kwargs)
-            translated.extend(r.translated_text for r in results)
+        # Related strings go together, up to 32 in one paid request.
+        results = client.translate_batch(texts, shared_context=True, **kwargs)
+        translated = [r.translated_text for r in results]
     finally:
         client.close()
 

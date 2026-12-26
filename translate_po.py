@@ -1,13 +1,30 @@
 """Translate a .po (gettext) file using the Nativ SDK."""
 import argparse
 import re
+
 from nativ import Nativ
 
 
+def _unescape(text):
+    """What the string really says: \\n is a line break, \\" is a quote."""
+    plain = {"n": "\n", "t": "\t", "r": "\r"}
+    return re.sub(r"\\(.)", lambda m: plain.get(m.group(1), m.group(1)), text)
+
+
+def _escape(text):
+    for char, written in (("\\", "\\\\"), ('"', '\\"'), ("\n", "\\n"), ("\t", "\\t"), ("\r", "\\r")):
+        text = text.replace(char, written)
+    return text
+
+
 def parse_po(filepath):
-    """Minimal PO parser -- returns list of (msgid, msgstr, line_number) tuples."""
+    """Minimal PO parser -- returns list of (msgid, msgstr, line_number) tuples.
+
+    Entries with plural forms are left alone: languages differ in how many
+    forms they need.
+    """
     entries = []
-    with open(filepath, "r", encoding="utf-8") as f:
+    with open(filepath, encoding="utf-8") as f:
         lines = f.readlines()
 
     i = 0
@@ -15,9 +32,12 @@ def parse_po(filepath):
         if lines[i].startswith("msgid "):
             msgid_start = i
             msgid = _extract_string(lines, i)
-            while i < len(lines) and not lines[i].startswith("msgstr "):
+            i += 1
+            while i < len(lines) and not lines[i].startswith(("msgstr ", "msgid ", "msgid_plural")):
                 i += 1
-            if i < len(lines):
+            if i < len(lines) and lines[i].startswith("msgid "):
+                continue  # An entry without a translation line. Read the next one.
+            if i < len(lines) and lines[i].startswith("msgstr "):
                 msgstr = _extract_string(lines, i)
                 if msgid:  # skip empty msgid (PO header)
                     entries.append((msgid, msgstr, msgid_start))
@@ -56,23 +76,20 @@ def main():
             f.writelines(lines)
         return
 
-    texts = [msgid for msgid, _, _ in entries]
+    texts = [_unescape(msgid) for msgid, _, _ in entries]
 
     client = Nativ()
     try:
-        kwargs = dict(
-            target_language=args.target_language,
-            source_language=args.source_language,
-        )
+        kwargs = {
+            "target_language": args.target_language,
+            "source_language": args.source_language,
+        }
         if args.formality:
             kwargs["formality"] = args.formality
 
-        BATCH_SIZE = 50
-        translated = []
-        for i in range(0, len(texts), BATCH_SIZE):
-            batch = texts[i:i + BATCH_SIZE]
-            results = client.translate_batch(batch, **kwargs)
-            translated.extend(r.translated_text for r in results)
+        # Related strings go together, up to 32 in one paid request.
+        results = client.translate_batch(texts, shared_context=True, **kwargs)
+        translated = [r.translated_text for r in results]
     finally:
         client.close()
 
@@ -82,7 +99,7 @@ def main():
         while i < len(output_lines) and not output_lines[i].startswith("msgstr "):
             i += 1
         if i < len(output_lines):
-            output_lines[i] = f'msgstr "{translation}"\n'
+            output_lines[i] = f'msgstr "{_escape(translation)}"\n'
             j = i + 1
             while j < len(output_lines) and output_lines[j].startswith('"'):
                 output_lines[j] = ""

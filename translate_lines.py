@@ -1,5 +1,6 @@
 """Translate a plain text file line-by-line using the Nativ SDK."""
 import argparse
+
 from nativ import Nativ
 
 
@@ -12,8 +13,8 @@ def main():
     parser.add_argument("--formality", default=None)
     args = parser.parse_args()
 
-    with open(args.source_file, "r", encoding="utf-8") as f:
-        lines = [line.rstrip("\n") for line in f.readlines()]
+    with open(args.source_file, encoding="utf-8") as f:
+        lines = [line.rstrip("\n") for line in f]
 
     non_empty = [(i, line) for i, line in enumerate(lines) if line.strip()]
 
@@ -26,19 +27,16 @@ def main():
 
     client = Nativ()
     try:
-        kwargs = dict(
-            target_language=args.target_language,
-            source_language=args.source_language,
-        )
+        kwargs = {
+            "target_language": args.target_language,
+            "source_language": args.source_language,
+        }
         if args.formality:
             kwargs["formality"] = args.formality
 
-        BATCH_SIZE = 50
-        translated = []
-        for i in range(0, len(texts), BATCH_SIZE):
-            batch = texts[i:i + BATCH_SIZE]
-            results = client.translate_batch(batch, **kwargs)
-            translated.extend(r.translated_text for r in results)
+        # Related strings go together, up to 32 in one paid request.
+        results = client.translate_batch(texts, shared_context=True, **kwargs)
+        translated = [r.translated_text for r in results]
     finally:
         client.close()
 

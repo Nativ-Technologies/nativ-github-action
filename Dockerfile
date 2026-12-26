@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-RUN pip install --no-cache-dir "nativ>=0.2.0" PyYAML && \
+RUN pip install --no-cache-dir "nativ>=0.4.0" PyYAML && \
     apt-get update && apt-get install -y --no-install-recommends git && \
     rm -rf /var/lib/apt/lists/*
 

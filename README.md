@@ -1,8 +1,12 @@
-# Nativ Localize — GitHub Action
+# Nativ Localize: GitHub Action
 
-Automatically translate your i18n files on every push or PR using the [Nativ](https://usenativ.com) AI localization platform.
+Localize your app's i18n files on every push or pull request. [Nativ](https://www.usenativ.com) translates them in your brand's voice, with your team's translation memory, glossary and style guides.
 
-Supports **JSON**, **YAML**, **PO/gettext**, and plain text files out of the box.
+Reads **JSON**, **YAML**, **PO (gettext)** and plain text files.
+
+Create an API key in the [Nativ dashboard](https://dashboard.usenativ.com/settings?tab=api-keys) and save it as a repository secret called `NATIV_API_KEY`. Translating uses Nativ credits: related strings go together, up to 32 in one paid request.
+
+To translate JSON files on your own computer, or from a coding agent, use the command line: `npx nativ-sdk localize locales/en.json --to fr,de,ja`, or `uvx nativ localize` with Python. It only pays for strings that are missing.
 
 ## Quick Start
 
@@ -66,7 +70,7 @@ This will:
 |--------|---------|-------|
 | JSON | `*.json` | Flat and nested keys, arrays |
 | YAML | `*.yaml`, `*.yml` | Rails-style nested locale files |
-| PO/gettext | `*.po` | Django, WordPress, PHP projects |
+| PO/gettext | `*.po` | Django, WordPress, PHP projects. Entries with plural forms are left as they are |
 | Plain text | `*` | Line-by-line translation |
 
 ## Examples
