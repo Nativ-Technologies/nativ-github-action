@@ -412,8 +412,8 @@ def localize(client: Any, job: Job, *, formality: str | None = None, force: bool
                 target_language_code=job.language.code,
                 source_language=job.source_language.name,
                 source_language_code=job.source_language.code,
-                context=sdk._context("Keep %{name} placeholders exactly as they are." if ruby else None,
-                                     [(item.label or item.key,) for item in items]),
+                context=sdk._context("Keep %{name} placeholders exactly as they are." if ruby else None),
+                context_list=[item.label or item.key for item in items],
                 formality=formality or None,
                 shared_context=True,
             )
