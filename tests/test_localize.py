@@ -190,7 +190,7 @@ def test_json_keeps_order_types_and_indentation(project):
     settings = {"source_path": "locales/en", "target_languages": "French"}
     push = project(settings, {"locales/en/app.json": json.dumps(source, indent=4)})
     assert push.sent == ["Hi", "One", "Two"] and push.calls[0][2]["shared_context"] is True
-    assert push.calls[0][2]["target_language_code"] == "fr" and "home.title" in push.calls[0][2]["context"]
+    assert push.calls[0][2]["target_language_code"] == "fr" and "home.title" in push.calls[0][2]["context_list"]
     assert read("locales/french/app.json") == {"home.title": "[French] Hi", "a": {"b.c": ["[French] One", {"d[0]": "[French] Two"}]}, "n": 1, "empty": "", "none": None}
     text = Path("locales/french/app.json").read_text()
     assert '\n    "home.title"' in text and text.endswith("}\n")
@@ -275,11 +275,13 @@ def test_text_keeps_reviewed_lines(project):
 
 def test_paid_work_is_saved_when_a_later_request_fails(project, capsys):
     settings = {"source_path": "locales/en", "target_languages": "French"}
-    source = json.dumps({f"k{number}": f"Text {number}" for number in range(40)})
+    source = json.dumps({f"k{number}": f"Text {number}" for number in range(510)})
     push = project(settings, {"locales/en/app.json": source}, FakeNativ(fails_after=1))
-    assert push.code == 1 and len(read("locales/french/app.json")) == 32
+    assert push.code == 1 and len(read("locales/french/app.json")) == 500
     assert "::error::Not enough credits" in capsys.readouterr().out
-    assert len(project(settings).sent) == 8
+    push = project(settings)
+    assert push.sent == [f"Text {number}" for number in range(500, 510)]
+    assert push.calls[0][2]["context_list"] == [f"k{number}" for number in range(500, 510)]
     push = project(settings, {"locales/en/app.json": '{"new": "New"}'}, FakeNativ(fails_after=0, error=httpx.ReadTimeout("")))
     assert push.code == 1 and "could not be reached (ReadTimeout)" in capsys.readouterr().out
 

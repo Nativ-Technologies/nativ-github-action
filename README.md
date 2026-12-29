@@ -6,7 +6,7 @@ Reads **JSON**, **YAML**, **PO (gettext)** and plain text files.
 
 **Reviewed translations stay.** A run sends only the strings that are missing from a translated file and those whose source text has changed. Everything else is left exactly as it is, including lines you corrected by hand. A translation that lost a placeholder, such as `%{name}` or `{count}`, is not saved, and the run tells you which one.
 
-Create an API key in the [Nativ dashboard](https://dashboard.usenativ.com/settings?tab=api-keys) and save it as a repository secret called `NATIV_API_KEY`. Translating uses Nativ credits: related strings go together, up to 32 in one paid request.
+Create an API key in the [Nativ dashboard](https://dashboard.usenativ.com/settings?tab=api-keys) and save it as a repository secret called `NATIV_API_KEY`. Translating uses Nativ credits: related strings go together, up to 500 in one paid request. That costs 10 credits a word, at least 100 and at most 1,000 for up to 5,000 words.
 
 To translate JSON files on your own computer, or from a coding agent, use the command line: `npx nativ-sdk localize locales/en.json --to fr,de,ja`, or `uvx nativ localize` with Python.
 
